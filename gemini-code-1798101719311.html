@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bolalar kiyimlari katalogi</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 16px 16px 96px;
+      background: #f5f6f8;
+      color: #1c1e21;
+    }
+    h2 { margin: 0 0 10px; font-size: 20px; }
+    h3 { margin: 18px 0 8px; font-size: 16px; color: #333; }
+    .hint { font-size: 12px; color: #555; margin-bottom: 12px; }
+    .card {
+      background: #fff; border-radius: 12px; padding: 12px 14px;
+      margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .price { font-weight: bold; color: #0a7cff; font-size: 14px; margin-top: 2px; }
+    .qty-box { display: flex; align-items: center; gap: 8px; }
+    .qty-btn {
+      width: 32px; height: 32px; border: none; border-radius: 8px;
+      background: #0a7cff; color: #fff; font-size: 18px; font-weight: bold; cursor: pointer;
+    }
+    .qty-btn.muted { background: #e4e6eb; color: #1c1e21; }
+    .qty-val { min-width: 22px; text-align: center; font-weight: bold; }
+    .cart-bar {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: #fff; border-top: 1px solid #e1e4e8;
+      padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    .btn {
+      background: #0a7cff; color: #fff; border: none; border-radius: 10px;
+      padding: 11px 16px; font-weight: bold; cursor: pointer;
+    }
+    .btn:disabled { background: #a8c7f0; cursor: not-allowed; }
+    .btn-cancel { background: #e4e6eb; color: #1c1e21; }
+    .modal {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.5); padding: 16px;
+      align-items: center; justify-content: center; overflow-y: auto;
+    }
+    .modal.active { display: flex; }
+    .modal-box {
+      background: #fff; width: 100%; max-width: 440px;
+      border-radius: 14px; padding: 16px; max-height: 90vh; overflow-y: auto;
+    }
+    .cart-summary {
+      background: #f5f6f8; border-radius: 10px; padding: 10px 12px;
+      margin-bottom: 12px; font-size: 13px;
+    }
+    .cart-line { display: flex; justify-content: space-between; margin: 4px 0; }
+    label { display: block; font-size: 13px; font-weight: bold; margin-top: 6px; }
+    input {
+      width: 100%; box-sizing: border-box; padding: 10px;
+      margin: 4px 0 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .chip {
+      border: 1px solid #d0d7de; background: #f6f8fa; border-radius: 999px;
+      padding: 4px 10px; font-size: 12px; cursor: pointer;
+    }
+    .error { color: #c62828; font-size: 13px; margin-bottom: 8px; min-height: 18px; }
+    .row { display: flex; gap: 8px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h2>Bolalar kiyimlari katalogi</h2>
+  <div class="hint" id="statusHint">Katalog yuklanmoqda...</div>
+
+  <h3>Kiyimlar</h3>
+  <div id="clothes"></div>
+
+  <h3>Sumkachalar</h3>
+  <div id="bags"></div>
+
+  <div class="cart-bar">
+    <div>
+      <div id="cartCount" style="font-size:13px;color:#555;">Savat bo'sh</div>
+      <div id="cartTotal" style="font-weight:bold;font-size:16px;">0 so'm</div>
+    </div>
+    <button class="btn" id="checkoutBtn" disabled onclick="openModal()">Rasmiylashtirish</button>
+  </div>
+
+  <div class="modal" id="orderModal">
+    <div class="modal-box">
+      <h3 style="margin-top:0;">Buyurtmani rasmiylashtirish</h3>
+      <div class="cart-summary" id="modalCartSummary"></div>
+
+      <form id="orderForm" novalidate>
+        <label>Ismingiz</label>
+        <input type="text" id="customerName" placeholder="Masalan: Azizbek" />
+
+        <label>Telefon raqamingiz (+998...)</label>
+        <input type="tel" id="customerPhone" placeholder="+998 90 123 45 67" />
+
+        <label>Manzilingiz</label>
+        <input type="text" id="customerAddress" placeholder="Toshkent sh., Chilonzor 5-kv" />
+
+        <label>O'lchami (yosh yoki razmer)</label>
+        <input type="text" id="customerSize" placeholder="Masalan: 2-3 yosh / 104" />
+        <div class="chips">
+          <button type="button" class="chip" onclick="setVal('customerSize','1-2 yosh (92)')">1-2 yosh (92)</button>
+          <button type="button" class="chip" onclick="setVal('customerSize','2-3 yosh (104)')">2-3 yosh (104)</button>
+          <button type="button" class="chip" onclick="setVal('customerSize','4-5 yosh (116)')">4-5 yosh (116)</button>
+          <button type="button" class="chip" onclick="setVal('customerSize','Standard')">Standard</button>
+        </div>
+
+        <label>Rangi</label>
+        <input type="text" id="customerColor" placeholder="Masalan: Ko'k" />
+        <div class="chips">
+          <button type="button" class="chip" onclick="setVal('customerColor','Oq')">Oq</button>
+          <button type="button" class="chip" onclick="setVal('customerColor','Qora')">Qora</button>
+          <button type="button" class="chip" onclick="setVal('customerColor','Pushti')">Pushti</button>
+          <button type="button" class="chip" onclick="setVal('customerColor','Ko\'k')">Ko'k</button>
+        </div>
+
+        <div class="error" id="formError"></div>
+
+        <div class="row">
+          <button type="button" class="btn btn-cancel" style="flex:1" onclick="closeModal()">Orqaga</button>
+          <button type="submit" class="btn" style="flex:2">Buyurtma berish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const CATALOG_API_URL = "https://script.google.com/macros/s/AKfycbxuA37xtjVBhtomySh14YBtDciAGeQ37gGMdODCoPZCCwxtZJlWw13LMEf9XyCyGNbZRg/exec";
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) tg.expand();
+
+    const fallbackItems = [
+      { id: 1, type: "kiyim", name: "Poyabzal", price: 250000 },
+      { id: 2, type: "kiyim", name: "Yozgi poyabzal", price: 200000 },
+      { id: 3, type: "kiyim", name: "Triko", price: 200000 },
+      { id: 4, type: "kiyim", name: "Kostyum shim", price: 450000 },
+      { id: 5, type: "kiyim", name: "Fata ko'ylakcha", price: 400000 },
+      { id: 6, type: "sumkacha", name: "Sumkacha - Maktab uchun", price: 150000 },
+      { id: 7, type: "sumkacha", name: "Sumkacha - Bog'cha uchun", price: 180000 },
+      { id: 8, type: "sumkacha", name: "Sumkacha - Safar uchun", price: 200000 },
+      { id: 9, type: "sumkacha", name: "Sumkacha - Do'kon uchun", price: 10000 }
+    ];
+
+    let allItems = fallbackItems;
+    const cart = {};
+
+    function fmt(n) {
+      return Number(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
+    }
+
+    function setVal(id, val) {
+      document.getElementById(id).value = val;
+    }
+
+    function changeQty(id, delta) {
+      const next = (cart[id] || 0) + delta;
+      if (next <= 0) delete cart[id];
+      else cart[id] = next;
+      renderAll();
+    }
+
+    function renderList(containerId, items) {
+      const el = document.getElementById(containerId);
+      if (!items.length) {
+        el.innerHTML = `<div class="hint">Hozircha mahsulot yo'q.</div>`;
+        return;
+      }
+      el.innerHTML = items.map(item => {
+        const qty = cart[item.id] || 0;
+        return `
+          <div class="card">
+            <div>
+              <div><strong>${item.name}</strong></div>
+              <div class="price">${fmt(item.price)}</div>
+            </div>
+            <div class="qty-box">
+              <button type="button" class="qty-btn muted" onclick="changeQty(${item.id}, -1)">-</button>
+              <span class="qty-val">${qty}</span>
+              <button type="button" class="qty-btn" onclick="changeQty(${item.id}, 1)">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function getCartItems() {
+      return allItems
+        .filter(item => cart[item.id] > 0)
+        .map(item => ({
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          qty: cart[item.id],
+          subtotal: item.price * cart[item.id]
+        }));
+    }
+
+    function updateCartBar() {
+      const items = getCartItems();
+      const totalQty = items.reduce((s, i) => s + i.qty, 0);
+      const totalSum = items.reduce((s, i) => s + i.subtotal, 0);
+      document.getElementById("cartCount").innerText = totalQty ? `${totalQty} ta mahsulot` : "Savat bo'sh";
+      document.getElementById("cartTotal").innerText = fmt(totalSum);
+      document.getElementById("checkoutBtn").disabled = totalQty === 0;
+    }
+
+    function renderAll() {
+      renderList("clothes", allItems.filter(i => i.type === "kiyim"));
+      renderList("bags", allItems.filter(i => i.type === "sumkacha"));
+      updateCartBar();
+    }
+
+    async function loadCatalog() {
+      try {
+        const res = await fetch(CATALOG_API_URL);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.items) && data.items.length) {
+          allItems = data.items;
+          document.getElementById("statusHint").innerText = "Katalog Google Sheets bilan sinxronlangan.";
+        } else {
+          document.getElementById("statusHint").innerText = "Zaxira katalog ishlamoqda.";
+        }
+      } catch (e) {
+        document.getElementById("statusHint").innerText = "Zaxira katalog ishlamoqda.";
+      }
+      renderAll();
+    }
+
+    function openModal() {
+      const items = getCartItems();
+      if (!items.length) return;
+      const totalSum = items.reduce((s, i) => s + i.subtotal, 0);
+      document.getElementById("modalCartSummary").innerHTML =
+        items.map(i => `<div class="cart-line"><span>${i.name} x ${i.qty}</span><strong>${fmt(i.subtotal)}</strong></div>`).join("") +
+        `<hr style="border:none;border-top:1px solid #ddd;margin:6px 0;">` +
+        `<div class="cart-line"><strong>Jami:</strong><strong>${fmt(totalSum)}</strong></div>`;
+      document.getElementById("formError").innerText = "";
+      document.getElementById("orderModal").classList.add("active");
+    }
+
+    function closeModal() {
+      document.getElementById("orderModal").classList.remove("active");
+    }
+
+    document.getElementById("orderForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+      const items = getCartItems();
+      const name = document.getElementById("customerName").value.trim();
+      const phoneRaw = document.getElementById("customerPhone").value.trim();
+      const digits = phoneRaw.replace(/\D/g, "");
+      const address = document.getElementById("customerAddress").value.trim();
+      const size = document.getElementById("customerSize").value.trim();
+      const color = document.getElementById("customerColor").value.trim();
+      const errEl = document.getElementById("formError");
+
+      if (!items.length) { errEl.innerText = "Savat bo'sh."; return; }
+      if (name.length < 2) { errEl.innerText = "Ismingizni to'liq kiriting."; return; }
+      if (digits.length < 9) { errEl.innerText = "Telefon raqamini to'g'ri kiriting."; return; }
+      if (address.length < 5) { errEl.innerText = "Manzilni batafsilroq kiriting."; return; }
+      if (!size) { errEl.innerText = "O'lchamni kiriting yoki tanlang."; return; }
+      if (!color) { errEl.innerText = "Rangni kiriting yoki tanlang."; return; }
+
+      const totalQty = items.reduce((s, i) => s + i.qty, 0);
+      const totalPrice = items.reduce((s, i) => s + i.subtotal, 0);
+
+      const payload = {
+        type: "new_order",
+        items: items.map(i => ({ name: i.name, qty: i.qty, price: i.price, subtotal: i.subtotal })),
+        total_qty: totalQty,
+        total_price: totalPrice,
+        name: name,
+        phone: phoneRaw,
+        address: address,
+        size: size,
+        color: color,
+        user_id: tg?.initDataUnsafe?.user?.id || null,
+        username: tg?.initDataUnsafe?.user?.username || ""
+      };
+
+      if (tg && tg.sendData) {
+        tg.sendData(JSON.stringify(payload));
+        tg.close();
+      } else {
+        alert("Telegram Mini App ichida yuboriladi:\n" + JSON.stringify(payload, null, 2));
+      }
+    });
+
+    loadCatalog();
+  </script>
+</body>
+</html>
